@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>bmock — chat mockup maker</title>
+    <meta name="description" content="bmock: build realistic chat-app mockups in your browser and export them as PNG screenshots or MP4/WebM b-roll videos. Edit messages, users, servers and channels right in the preview — no sign-up, nothing uploaded." />
+    <meta name="keywords" content="chat mockup, fake chat generator, chat screenshot maker, chat b-roll, chat video maker, bmock" />
+    <meta name="theme-color" content="#5865f2" />
+    <meta property="og:title" content="bmock — chat mockup maker" />
+    <meta property="og:description" content="Compose realistic chat-app conversations and export them as screenshots or b-roll videos." />
+    <meta property="og:type" content="website" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="stylesheet" href="index.css" />
+    <script type="module" src="main.js"></script>
+  </head>
+  <body>
+    <div class="app">
+      <aside class="panel">
+        <header class="app-head">
+          <h1>bmock</h1>
+          <div class="head-actions">
+            <select id="template" class="tpl-select" title="Start from a template (replaces the current chat)">
+              <option value="">Templates…</option>
+            </select>
+            <button type="button" id="shortcuts-btn" class="icon-btn" title="Keyboard shortcuts (?)">⌨</button>
+            <button type="button" id="undo" class="icon-btn" title="Undo (Ctrl+Z)">↶</button>
+            <button type="button" id="redo" class="icon-btn" title="Redo (Ctrl+Y)">↷</button>
+          </div>
+        </header>
+        <nav class="tabs" role="tablist">
+          <button type="button" class="tab" data-tab="chat">Chat</button>
+          <button type="button" class="tab" data-tab="people">People</button>
+          <button type="button" class="tab" data-tab="server">Sidebar</button>
+          <button type="button" class="tab" data-tab="style">Style</button>
+          <button type="button" class="tab" data-tab="export">Export</button>
+        </nav>
+
+        <!-- ================= CHAT ================= -->
+        <section data-tab="chat">
+          <h2 id="composer-title">New message</h2>
+          <form id="composer" autocomplete="off">
+            <div class="field">Speaking as <div id="c-speaker" class="speaker-list"></div></div>
+            <textarea
+              id="c-text"
+              rows="4"
+              placeholder="**bold** *italic* __underline__ ~~strike~~ ||spoiler|| `code` > quote  @Name  #channel  :fire:"
+            ></textarea>
+            <div class="row">
+              <div class="field grow">Time <input type="datetime-local" id="c-ts" /></div>
+              <div class="field grow">Reply to <select id="c-reply"></select></div>
+            </div>
+            <div id="c-reply-pill" class="reply-pill hidden"><span></span><button type="button" id="c-reply-clear" title="Stop replying">✕</button></div>
+            <div class="field">Reactions
+              <div class="react-chips" id="c-react-chips"></div>
+              <input id="c-react" type="hidden" />
+            </div>
+            <div class="field">Image / GIF
+              <div class="row">
+                <label class="bg-pick grow" title="Choose an image or GIF">
+                  <img id="c-attach-preview" alt="" class="hidden" />
+                  <span id="c-attach-empty">Choose image or GIF…</span>
+                  <input type="file" id="c-attach" accept="image/*" hidden />
+                </label>
+                <button type="button" id="c-attach-clear" class="btn ghost small hidden">Remove</button>
+              </div>
+            </div>
+            <label class="check"><input type="checkbox" id="c-edited" /> Show “(edited)” after the message</label>
+            <details>
+              <summary>Playback timing</summary>
+              <div class="row">
+                <div class="field grow">Delay before (ms) <input type="number" id="c-delay" placeholder="default" min="0" step="100" /></div>
+                <div class="field grow">Typing for (ms) <input type="number" id="c-typing" placeholder="default" min="0" step="100" /></div>
+              </div>
+            </details>
+            <div class="row">
+              <button type="submit" class="btn" id="c-submit">Add message</button>
+              <button type="button" class="btn ghost hidden" id="c-cancel">Cancel edit</button>
+              <button type="button" class="btn ghost danger hidden" id="c-delete">Delete message</button>
+            </div>
+            <div class="hint" id="c-hint">Ctrl+Enter send · Alt+↑/↓ speaker · ? all shortcuts</div>
+          </form>
+        </section>
+
+        <section data-tab="chat">
+          <h2>Messages <span class="hint">drag to reorder · click to edit</span></h2>
+          <div class="bulk" data-bulk="msg"></div>
+          <ol id="msg-list" class="msg-list"></ol>
+        </section>
+
+        <!-- ================= PEOPLE ================= -->
+        <section data-tab="people">
+          <h2>Users <span class="hint">click to edit · ★ = main user</span></h2>
+          <div class="bulk" data-bulk="user"></div>
+          <div id="user-list" class="user-list"></div>
+          <div class="user-edit">
+            <label class="avatar-pick" title="Change avatar">
+              <img id="ue-avatar" alt="" />
+              <input type="file" id="ue-file" accept="image/*" hidden />
+            </label>
+            <div class="user-fields">
+              <div class="row">
+                <input id="ue-name" class="grow" placeholder="Display name" />
+                <input type="color" id="ue-color" title="Name colour" />
+              </div>
+              <div class="row">
+                <select id="ue-font" class="grow" title="Name font"></select>
+                <select id="ue-tag" title="Tag">
+                  <option value="">No tag</option>
+                  <option value="BOT">BOT</option>
+                  <option value="APP">APP</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <div class="grid user-more">
+            <div class="field">Status <select id="ue-presence"></select></div>
+            <div class="field">Username <input id="ue-handle" placeholder="username" /></div>
+            <div class="field span2">Member since <input id="ue-since" placeholder="Jun 28, 2019" /></div>
+            <div class="field span2">Profile banner
+              <div class="row">
+                <label class="bg-pick grow" title="Choose a banner image">
+                  <img id="ue-banner-preview" alt="" class="hidden" />
+                  <span id="ue-banner-empty">Name colour · choose image…</span>
+                  <input type="file" id="ue-banner-file" accept="image/*" hidden />
+                </label>
+                <button type="button" id="ue-banner-clear" class="btn ghost small hidden">Clear</button>
+              </div>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" id="ue-main" class="btn ghost small">★ Make main user</button>
+            <button type="button" id="ue-del" class="btn ghost small danger">Delete user</button>
+          </div>
+        </section>
+
+        <section data-tab="people">
+          <h2>You <span class="hint">the user panel at the bottom left</span></h2>
+          <div class="grid">
+            <div class="field span2">Main user (user panel, mentions)
+              <select data-setting="viewerId" id="viewer-select"></select>
+            </div>
+            <div class="field">Online status
+              <select data-setting="presence" id="presence-select"></select>
+            </div>
+            <div class="field">Custom status <input data-setting="panelStatus" placeholder="empty = online status" /></div>
+            <div class="field span2">User panel background
+              <div class="row">
+                <label class="bg-pick grow" title="Choose an image">
+                  <img id="panel-bg-preview" alt="" class="hidden" />
+                  <span id="panel-bg-empty">Choose image…</span>
+                  <input type="file" id="panel-bg-file" accept="image/*" hidden />
+                </label>
+                <button type="button" id="panel-bg-clear" class="btn ghost small">Clear</button>
+              </div>
+            </div>
+          </div>
+          <div class="row wrap">
+            <label class="check"><input type="checkbox" data-setting="micMuted" /> Mic muted</label>
+            <label class="check"><input type="checkbox" data-setting="deafened" /> Deafened</label>
+          </div>
+        </section>
+
+        <!-- ================= SIDEBAR ================= -->
+        <section data-tab="server">
+          <h2>Page</h2>
+          <div class="seg" data-seg="view">
+            <button type="button" data-value="server"># Server channel</button>
+            <button type="button" data-value="dm">✉ Direct messages</button>
+          </div>
+          <div class="grid dm-only">
+            <div class="field span2">Open DM with <select data-setting="dmUserId" id="dm-select"></select></div>
+          </div>
+          <div class="row wrap">
+            <label class="check dm-only"><input type="checkbox" data-setting="showProfile" /> Profile panel</label>
+          </div>
+          <div class="field">DM button logo
+            <div class="row">
+              <label class="bg-pick grow" title="Choose a logo image">
+                <img id="home-icon-preview" alt="" class="hidden" />
+                <span id="home-icon-empty">Default bmock logo · choose image…</span>
+                <input type="file" id="home-icon-file" accept="image/*" hidden />
+              </label>
+              <button type="button" id="home-icon-clear" class="btn ghost small">Reset</button>
+            </div>
+          </div>
+        </section>
+
+        <section data-tab="server">
+          <h2>Servers &amp; channels <span class="hint">drag ⋮⋮ to reorder</span></h2>
+          <div class="bulk" data-bulk="sb"></div>
+          <div id="sb-editor"></div>
+        </section>
+
+        <!-- ================= STYLE ================= -->
+        <section data-tab="style">
+          <h2>Theme &amp; text</h2>
+          <div class="seg" data-seg="theme">
+            <button type="button" data-value="dark">Dark</button>
+            <button type="button" data-value="light">Light</button>
+            <button type="button" data-value="amoled">AMOLED</button>
+          </div>
+          <div class="grid">
+            <div class="field">Timestamps
+              <select data-setting="tsStyle">
+                <option value="relative">Relative (time · Yesterday at…)</option>
+                <option value="full">Full date</option>
+                <option value="time">Time only</option>
+              </select>
+            </div>
+            <div class="field">Clock
+              <select data-setting="clock">
+                <option value="12h">12-hour</option>
+                <option value="24h">24-hour</option>
+              </select>
+            </div>
+            <div class="field">Font scale <input type="number" data-setting="fontScale" min="0.5" max="3" step="0.05" /></div>
+          </div>
+        </section>
+
+        <section data-tab="style">
+          <h2>Size &amp; layout</h2>
+          <div class="grid">
+            <div class="field">Chat width (px) <input type="number" data-setting="width" min="320" max="2000" step="20" /></div>
+            <div class="field">Height (px, 0 = auto) <input type="number" data-setting="height" min="0" max="4000" step="20" /></div>
+          </div>
+          <div class="row wrap">
+            <label class="check"><input type="checkbox" data-setting="showTitleBar" /> Title bar</label>
+            <label class="check"><input type="checkbox" data-setting="showSidebar" /> Sidebar</label>
+            <label class="check"><input type="checkbox" data-setting="showHeader" /> Channel header</label>
+            <label class="check"><input type="checkbox" data-setting="showInput" /> Message box</label>
+          </div>
+        </section>
+
+        <!-- ================= EXPORT ================= -->
+        <section data-tab="export">
+          <h2>Playback</h2>
+          <div class="grid">
+            <div class="field">Default delay (ms) <input type="number" data-setting="delayMs" min="0" step="100" /></div>
+            <div class="field">Default typing (ms) <input type="number" data-setting="typingMs" min="0" step="100" /></div>
+            <div class="field">Start with N shown <input type="number" data-setting="startCount" min="0" step="1" /></div>
+            <div class="field">End hold (ms) <input type="number" data-setting="tailMs" min="0" step="100" /></div>
+          </div>
+          <div class="row wrap">
+            <label class="check"><input type="checkbox" data-setting="typing" /> Typing indicator</label>
+            <label class="check"><input type="checkbox" data-setting="sound" /> Notification sound</label>
+          </div>
+        </section>
+
+        <section data-tab="export">
+          <h2>Export</h2>
+          <div class="grid">
+            <div class="field">Background
+              <select data-setting="exportBg">
+                <option value="theme">Theme colour</option>
+                <option value="transparent">Transparent chat area (for overlays)</option>
+                <option value="green">Green screen</option>
+                <option value="custom">Custom colour</option>
+              </select>
+            </div>
+            <div class="field">Custom colour <input type="color" data-setting="exportBgColor" /></div>
+            <div class="field">PNG scale
+              <select data-setting="pngScale">
+                <option value="2">2×</option>
+                <option value="3">3×</option>
+                <option value="4">4×</option>
+              </select>
+            </div>
+            <div class="field">Video size
+              <select data-setting="videoSize">
+                <option value="1920x1080">1920×1080 (16:9)</option>
+                <option value="3840x2160">3840×2160 (4K)</option>
+                <option value="1080x1920">1080×1920 (9:16)</option>
+                <option value="2160x3840">2160×3840 (9:16 4K)</option>
+                <option value="1080x1080">1080×1080 (1:1)</option>
+              </select>
+            </div>
+            <div class="field">Video format
+              <select data-setting="videoFormat">
+                <option value="mp4">MP4 (H.264)</option>
+                <option value="webm">WebM (VP9, alpha)</option>
+              </select>
+            </div>
+            <div class="field">FPS
+              <select data-setting="fps">
+                <option value="30">30</option>
+                <option value="60">60</option>
+              </select>
+            </div>
+            <div class="field">Video zoom <input type="number" data-setting="videoZoom" min="1" max="4" step="0.25" /></div>
+          </div>
+          <div class="row wrap">
+            <button type="button" class="btn small" data-click="#export-png">Export PNG</button>
+            <button type="button" class="btn small" data-click="#export-video">Export video</button>
+          </div>
+        </section>
+
+        <section data-tab="export">
+          <h2>Project</h2>
+          <div class="row wrap">
+            <button type="button" id="export-json" class="btn ghost small">Save as JSON</button>
+            <button type="button" id="import-json" class="btn ghost small">Open JSON</button>
+          </div>
+          <input type="file" id="import-file" accept="application/json,.json" hidden />
+          <p class="hint legal">bmock is an independent project, not affiliated with or endorsed by any chat platform. Make mockups, parodies and content; don't use it to impersonate real people or fake evidence.</p>
+        </section>
+      </aside>
+      <dialog id="shortcuts" class="shortcuts">
+        <h2>Keyboard shortcuts</h2>
+        <div class="sc-grid">
+          <h3>Messages</h3>
+          <kbd>N</kbd><span>New message (focus composer)</span>
+          <kbd>Ctrl Enter</kbd><span>Send / finish editing</span>
+          <kbd>Alt ↑ / ↓</kbd><span>Switch speaker</span>
+          <kbd>[ / ]</kbd><span>Edit previous / next message</span>
+          <kbd>Ctrl D</kbd><span>Duplicate the message being edited</span>
+          <kbd>Del</kbd><span>Delete the message being edited</span>
+          <kbd>Esc</kbd><span>Stop editing</span>
+          <h3>View</h3>
+          <kbd>1 – 5</kbd><span>Chat / People / Sidebar / Style / Export tab</span>
+          <kbd>D</kbd><span>Switch Server ↔ DMs</span>
+          <kbd>S / H / B</kbd><span>Toggle sidebar / header / message box</span>
+          <kbd>F</kbd><span>Zoom to fit</span>
+          <kbd>Space</kbd><span>Play / stop</span>
+          <h3>File</h3>
+          <kbd>Ctrl Z / Y</kbd><span>Undo / redo</span>
+          <kbd>Ctrl E</kbd><span>Export PNG</span>
+          <kbd>Ctrl Shift E</kbd><span>Export video</span>
+          <kbd>Ctrl S</kbd><span>Save as JSON</span>
+          <kbd>Ctrl O</kbd><span>Open JSON</span>
+          <kbd>Ctrl Alt N</kbd><span>New blank mockup</span>
+          <kbd>?</kbd><span>This list</span>
+        </div>
+        <form method="dialog"><button class="btn small">Close</button></form>
+      </dialog>
+      <div class="resizer" id="resizer" title="Drag to resize · double-click to reset"></div>
+
+      <main class="stage-area">
+        <div class="toolbar">
+          <button type="button" id="play" class="btn">▶ Play</button>
+          <button type="button" id="export-png" class="btn">Export PNG</button>
+          <button type="button" id="export-video" class="btn">Export video</button>
+          <select id="zoom" title="Preview zoom">
+            <option value="fit">Fit</option>
+            <option value="0.5">50%</option>
+            <option value="0.75">75%</option>
+            <option value="1">100%</option>
+            <option value="1.25">125%</option>
+          </select>
+          <span class="hint toolbar-hint">Right-click anything for options · double-click text, times, avatars or images to edit · type in the message box to send</span>
+        </div>
+        <div class="preview-area">
+          <!-- Page switcher: always visible, independent of the tools bar (press D to flip). -->
+          <div class="page-switch" id="page-switch" role="tablist" title="Switch page (D)">
+            <button type="button" data-view="server"><span>#</span> Server</button>
+            <button type="button" data-view="dm"><span>✉</span> DMs</button>
+          </div>
+          <!-- Floating tools: part of the editor, never part of the mockup or exports. -->
+          <div class="float-tools" id="float-tools">
+            <div class="ft-group">
+              <button type="button" data-ft-toggle="showTitleBar" title="Title bar">Title</button>
+              <button type="button" data-ft-toggle="showSidebar" title="Sidebar">Sidebar</button>
+              <button type="button" data-ft-toggle="showHeader" title="Channel header">Header</button>
+              <button type="button" data-ft-toggle="showInput" title="Message box">Box</button>
+              <button type="button" data-ft-toggle="showProfile" title="DM profile panel" class="ft-dm">Profile</button>
+            </div>
+            <div class="ft-group">
+              <button type="button" data-ft-action="theme" title="Cycle theme (dark / light / AMOLED)">◐</button>
+              <button type="button" data-ft-action="zoom-out" title="Zoom out">−</button>
+              <button type="button" data-ft-action="zoom-fit" class="ft-zoom" title="Fit to window">Fit</button>
+              <button type="button" data-ft-action="zoom-in" title="Zoom in">+</button>
+            </div>
+            <div class="ft-group">
+              <button type="button" data-ft-action="play" class="ft-play" title="Play (Space)">▶</button>
+              <button type="button" data-ft-action="collapse" title="Hide these tools">⌃</button>
+            </div>
+          </div>
+          <button type="button" class="float-tools-show hidden" id="float-tools-show" title="Show preview tools">⚙ Tools</button>
+          <div class="preview-wrap"><div id="preview"></div></div>
+        </div>
+      </main>
+    </div>
+
+    <div id="render-stage"></div>
+    <div id="overlay" class="overlay hidden">
+      <div class="overlay-box">
+        <div id="overlay-text">Working…</div>
+        <progress id="overlay-prog" max="1" value="0"></progress>
+        <button type="button" id="overlay-cancel" class="btn ghost small">Cancel</button>
+      </div>
+    </div>
+  </body>
+</html>
