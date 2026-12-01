@@ -4,6 +4,8 @@ Make realistic chat-app mockups in your browser, then export them as **PNG scree
 
 > bmock is an independent project, not affiliated with or endorsed by any chat platform or its owners.
 
+Website link: https://bmock.vercel.app/
+
 ## Features
 
 - **Edit right in the preview.** Double-click text, names, timestamps, servers and channels to edit them. Click avatars or images to replace them. Right-click anything for a context menu, or type in the message box to send a message.
